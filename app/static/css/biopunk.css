@@ -245,9 +245,11 @@ footer {
 /* --- Three.js STL viewer --- */
 
 .stl-viewer {
+  position: relative;
   background: #000;
   border: 1px solid var(--bio-border);
   border-radius: 4px;
   width: 100%;
   aspect-ratio: 4/3;
+  overflow: hidden;
 }

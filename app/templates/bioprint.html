@@ -2,17 +2,253 @@
 
 {% block title %}3D Bioprint — BIOPUNK LAB{% endblock %}
 
+{% block head %}
+<style>
+  /* --- STL viewer overlays --- */
+  .stl-viewer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stl-viewer canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .stl-info-overlay {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    color: var(--bio-green);
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--bio-border);
+    padding: 4px 8px;
+    pointer-events: none;
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  .stl-loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Courier New', monospace;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    color: var(--bio-green);
+    background: rgba(10, 10, 10, 0.85);
+    z-index: 20;
+  }
+
+  /* --- Scanline overlay on viewer --- */
+  .stl-viewer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.06) 0px,
+      rgba(0, 0, 0, 0.06) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* --- Viewer toolbar --- */
+  .viewer-toolbar {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--bio-border);
+    background: var(--bio-card);
+  }
+
+  .viewer-toolbar .btn {
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+  }
+
+  .viewer-toolbar .btn-outline-bio:hover {
+    box-shadow: 0 0 8px var(--bio-glow);
+  }
+
+  .viewer-toolbar .btn-outline-bio.active {
+    background: var(--bio-green);
+    color: #000;
+    box-shadow: 0 0 8px var(--bio-glow);
+  }
+
+  /* --- Drag-drop overlay --- */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 10, 10, 0.92);
+  }
+
+  .drop-overlay.active {
+    display: flex;
+  }
+
+  .drop-overlay-inner {
+    border: 3px dashed var(--bio-green);
+    border-radius: 12px;
+    padding: 4rem 6rem;
+    text-align: center;
+    animation: dash-rotate 1.5s linear infinite;
+  }
+
+  @keyframes dash-rotate {
+    0%   { border-color: var(--bio-green); }
+    50%  { border-color: var(--bio-dim); }
+    100% { border-color: var(--bio-green); }
+  }
+
+  .drop-overlay-inner .drop-text {
+    font-family: 'Courier New', monospace;
+    font-size: 1.4rem;
+    letter-spacing: 3px;
+    color: var(--bio-green);
+    text-shadow: 0 0 12px var(--bio-glow);
+  }
+
+  /* --- Upload drop zone styling --- */
+  .upload-dropzone {
+    border: 2px dashed var(--bio-border);
+    border-radius: 4px;
+    padding: 1rem;
+    text-align: center;
+    color: #444;
+    font-size: 0.8rem;
+    transition: border-color 0.3s, color 0.3s;
+    cursor: pointer;
+  }
+
+  .upload-dropzone:hover,
+  .upload-dropzone.dragover {
+    border-color: var(--bio-green);
+    color: var(--bio-dim);
+  }
+
+  /* --- File info display --- */
+  .file-info {
+    font-size: 0.75rem;
+    color: var(--bio-dim);
+    padding: 0.4rem 0;
+    display: none;
+  }
+
+  .file-info.visible {
+    display: block;
+  }
+
+  /* --- Print status indicator --- */
+  .print-status-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* --- Progress bar animated stripes --- */
+  .progress-bar.active-stripe {
+    background-image: linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.15) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(0, 0, 0, 0.15) 50%,
+      rgba(0, 0, 0, 0.15) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: 1rem 1rem;
+    animation: stripe-slide 0.6s linear infinite;
+  }
+
+  @keyframes stripe-slide {
+    0%   { background-position: 1rem 0; }
+    100% { background-position: 0 0; }
+  }
+
+  /* --- Button glow --- */
+  .btn-outline-bio:hover,
+  .btn-bio:hover {
+    box-shadow: 0 0 10px var(--bio-glow);
+  }
+
+  .btn-bio:disabled,
+  .btn-outline-bio:disabled {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  /* --- ETA row --- */
+  .eta-row {
+    font-size: 0.8rem;
+    color: var(--bio-dim);
+  }
+
+  /* --- Placeholder panels --- */
+  .placeholder-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    color: #333;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
+<!-- Full-page drag overlay -->
+<div class="drop-overlay" id="drop-overlay">
+  <div class="drop-overlay-inner">
+    <div class="drop-text">DROP STL FILE HERE</div>
+  </div>
+</div>
+
 <div class="row g-3">
-  <!-- STL Upload -->
+
+  <!-- ============================================================= -->
+  <!-- LEFT PANEL                                                      -->
+  <!-- ============================================================= -->
   <div class="col-md-4">
+
+    <!-- Upload section -->
     <div class="card">
       <div class="card-header">UPLOAD STL</div>
       <div class="card-body">
-        <div class="mb-3">
-          <label for="stl-file" class="form-label small">STL File</label>
-          <input type="file" class="form-control form-control-sm" id="stl-file" accept=".stl">
+
+        <!-- Hidden file input -->
+        <input type="file" class="d-none" id="stl-file" accept=".stl">
+
+        <!-- Drop zone / upload button -->
+        <div class="upload-dropzone mb-3" id="upload-dropzone">
+          Click or drag STL file here
         </div>
+
+        <!-- File info -->
+        <div class="file-info" id="file-info">
+          <div><strong>File:</strong> <span id="file-name">--</span></div>
+          <div><strong>Size:</strong> <span id="file-size">--</span></div>
+          <div><strong>Triangles:</strong> <span id="file-triangles">--</span></div>
+        </div>
+
+        <hr style="border-color: var(--bio-border);">
+
+        <!-- Options -->
         <div class="mb-3">
           <label for="print-title" class="form-label small">Title</label>
           <input type="text" class="form-control form-control-sm" id="print-title" placeholder="My Bioprint">
@@ -21,7 +257,7 @@
           <label for="material-select" class="form-label small">Material</label>
           <select class="form-select form-select-sm" id="material-select">
             <option value="alginate">Alginate hydrogel</option>
-            <option value="gelatin">GelMA</option>
+            <option value="gelma">GelMA</option>
             <option value="collagen">Collagen</option>
             <option value="bioink">Custom bioink</option>
           </select>
@@ -33,6 +269,8 @@
             <option value="replistruder-fine">Replistruder 4 Fine</option>
           </select>
         </div>
+
+        <!-- Action buttons -->
         <div class="d-grid gap-2">
           <button class="btn btn-outline-bio" id="btn-slice" disabled>SLICE</button>
           <button class="btn btn-bio" id="btn-print" disabled>START PRINT</button>
@@ -46,37 +284,70 @@
       <div class="card-body">
         <div class="mb-2">
           <span class="small" style="color: var(--bio-dim);">Status:</span>
-          <span class="small" id="print-status">Idle</span>
+          <span class="small print-status-text" id="print-status">
+            <span class="status-dot offline"></span> Idle
+          </span>
         </div>
         <div class="progress mb-2" style="height: 6px;">
-          <div class="progress-bar" id="print-progress" style="width: 0%;"></div>
+          <div class="progress-bar" id="print-progress" role="progressbar" style="width: 0%;"></div>
         </div>
         <div class="row small" style="color: var(--bio-dim);">
           <div class="col-6">Nozzle: <span id="temp-nozzle">--</span>&deg;C</div>
           <div class="col-6">Bed: <span id="temp-bed">--</span>&deg;C</div>
         </div>
+        <div class="eta-row mt-1">
+          ETA: <span id="print-eta">--</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- STL Viewer -->
+  <!-- ============================================================= -->
+  <!-- RIGHT PANEL                                                     -->
+  <!-- ============================================================= -->
   <div class="col-md-8">
+
+    <!-- STL Viewer Card -->
     <div class="card">
-      <div class="card-header">STL PREVIEW</div>
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>STL PREVIEW</span>
+        <span class="small" style="color: var(--bio-dim);" id="viewer-hint">
+          R=reset &middot; W=wireframe &middot; F=fit
+        </span>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="viewer-toolbar">
+        <button class="btn btn-outline-bio btn-sm active" id="btn-wireframe" title="Toggle wireframe (W)">WIREFRAME</button>
+        <button class="btn btn-outline-bio btn-sm" id="btn-reset" title="Reset camera (R)">RESET CAM</button>
+        <button class="btn btn-outline-bio btn-sm" id="btn-fit" title="Zoom to fit (F)">ZOOM FIT</button>
+      </div>
+
+      <!-- Viewer container (no padding) -->
       <div class="card-body p-0">
-        <div class="stl-viewer" id="stl-viewer">
-          <div class="d-flex align-items-center justify-content-center h-100" style="color: #333;">
-            Upload an STL file to preview
-          </div>
+        <div class="stl-viewer scanlines" id="stl-viewer">
+          <!-- Three.js canvas injected here -->
         </div>
       </div>
     </div>
 
-    <!-- Printer Camera -->
-    <div class="camera-panel mt-3" style="min-height: 200px;">
-      <span class="camera-label">PRINTER CAM</span>
-      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
-        No feed
+    <!-- Bottom row -->
+    <div class="row g-3 mt-0">
+      <!-- Printer Camera -->
+      <div class="col-md-6">
+        <div class="camera-panel" style="min-height: 180px;">
+          <span class="camera-label">PRINTER CAM</span>
+          <div class="placeholder-panel">No feed</div>
+        </div>
+      </div>
+      <!-- G-code preview placeholder -->
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header">GCODE LAYER PREVIEW</div>
+          <div class="card-body">
+            <div class="placeholder-panel">Coming soon</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -84,21 +355,251 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Three.js loaded in Phase 5 -->
-<script>
-// STL viewer placeholder — Phase 5 adds Three.js + STLLoader
-(function() {
-  const fileInput = document.getElementById('stl-file');
-  const sliceBtn = document.getElementById('btn-slice');
-  const printBtn = document.getElementById('btn-print');
+<script type="module">
+import { BiopunkSTLViewer } from "{{ url_for('static', filename='js/three/stl-viewer.js') }}";
 
-  if (fileInput) {
-    fileInput.addEventListener('change', function() {
-      if (this.files.length > 0) {
-        sliceBtn.disabled = false;
-      }
-    });
+/* ------------------------------------------------------------------ */
+/*  State                                                              */
+/* ------------------------------------------------------------------ */
+let viewer = null;
+let stlLoaded = false;
+let sliced = false;
+
+/* ------------------------------------------------------------------ */
+/*  DOM refs                                                           */
+/* ------------------------------------------------------------------ */
+const fileInput       = document.getElementById('stl-file');
+const uploadDropzone  = document.getElementById('upload-dropzone');
+const fileInfoEl      = document.getElementById('file-info');
+const fileNameEl      = document.getElementById('file-name');
+const fileSizeEl      = document.getElementById('file-size');
+const fileTrianglesEl = document.getElementById('file-triangles');
+
+const btnSlice     = document.getElementById('btn-slice');
+const btnPrint     = document.getElementById('btn-print');
+const btnWireframe = document.getElementById('btn-wireframe');
+const btnReset     = document.getElementById('btn-reset');
+const btnFit       = document.getElementById('btn-fit');
+
+const printStatus   = document.getElementById('print-status');
+const printProgress = document.getElementById('print-progress');
+const printEta      = document.getElementById('print-eta');
+
+const dropOverlay = document.getElementById('drop-overlay');
+
+/* ------------------------------------------------------------------ */
+/*  Initialise viewer                                                  */
+/* ------------------------------------------------------------------ */
+try {
+  viewer = new BiopunkSTLViewer('stl-viewer');
+} catch (err) {
+  console.error('Failed to init STL viewer:', err);
+}
+
+/* ------------------------------------------------------------------ */
+/*  File loading helper                                                */
+/* ------------------------------------------------------------------ */
+async function handleFile(file) {
+  if (!file || !file.name.toLowerCase().endsWith('.stl')) {
+    console.warn('Not an STL file');
+    return;
   }
-})();
+  if (!viewer) return;
+
+  // Update file info
+  fileNameEl.textContent = file.name;
+  fileSizeEl.textContent = formatBytes(file.size);
+  fileInfoEl.classList.add('visible');
+
+  try {
+    const info = await viewer.loadFile(file);
+    fileTrianglesEl.textContent = info.triangles.toLocaleString();
+    stlLoaded = true;
+    sliced = false;
+    btnSlice.disabled = false;
+    btnPrint.disabled = true;
+    updateStatus('offline', 'Idle');
+  } catch (err) {
+    console.error('Error loading STL:', err);
+  }
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(2) + ' MB';
+}
+
+/* ------------------------------------------------------------------ */
+/*  File input + dropzone click                                        */
+/* ------------------------------------------------------------------ */
+uploadDropzone.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length > 0) {
+    handleFile(fileInput.files[0]);
+  }
+});
+
+/* Local dropzone events */
+uploadDropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  uploadDropzone.classList.add('dragover');
+});
+uploadDropzone.addEventListener('dragleave', () => {
+  uploadDropzone.classList.remove('dragover');
+});
+uploadDropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadDropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) {
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Full-page drag-drop overlay                                        */
+/* ------------------------------------------------------------------ */
+let dragCounter = 0;
+
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragCounter++;
+  if (dragCounter === 1) {
+    dropOverlay.classList.add('active');
+  }
+});
+
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    dropOverlay.classList.remove('active');
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropOverlay.classList.remove('active');
+  if (e.dataTransfer.files.length > 0) {
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Toolbar buttons                                                    */
+/* ------------------------------------------------------------------ */
+btnWireframe.addEventListener('click', () => {
+  if (!viewer) return;
+  const isWire = viewer.toggleWireframe();
+  btnWireframe.classList.toggle('active', isWire);
+});
+
+btnReset.addEventListener('click', () => {
+  if (viewer) viewer.resetCamera();
+});
+
+btnFit.addEventListener('click', () => {
+  if (viewer) viewer.zoomToFit();
+});
+
+/* ------------------------------------------------------------------ */
+/*  Keyboard shortcuts                                                 */
+/* ------------------------------------------------------------------ */
+document.addEventListener('keydown', (e) => {
+  // Ignore if typing in an input field
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+  switch (e.key.toLowerCase()) {
+    case 'r':
+      if (viewer) viewer.resetCamera();
+      break;
+    case 'w':
+      if (viewer) {
+        const isWire = viewer.toggleWireframe();
+        btnWireframe.classList.toggle('active', isWire);
+      }
+      break;
+    case 'f':
+      if (viewer) viewer.zoomToFit();
+      break;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Slice / Print placeholder actions                                  */
+/* ------------------------------------------------------------------ */
+btnSlice.addEventListener('click', () => {
+  if (!stlLoaded) return;
+  btnSlice.disabled = true;
+  btnPrint.disabled = true;
+  updateStatus('busy', 'Slicing...');
+  printProgress.style.width = '0%';
+  printProgress.classList.add('active-stripe');
+
+  // Simulate slicing progress
+  let progress = 0;
+  const interval = setInterval(() => {
+    progress += Math.random() * 15 + 5;
+    if (progress >= 100) {
+      progress = 100;
+      clearInterval(interval);
+      sliced = true;
+      btnSlice.disabled = false;
+      btnPrint.disabled = false;
+      printProgress.classList.remove('active-stripe');
+      updateStatus('online', 'Ready to print');
+    }
+    printProgress.style.width = progress + '%';
+  }, 300);
+});
+
+btnPrint.addEventListener('click', () => {
+  if (!sliced) return;
+  btnPrint.disabled = true;
+  btnSlice.disabled = true;
+  updateStatus('busy', 'Sending to printer...');
+  printProgress.style.width = '0%';
+  printProgress.classList.add('active-stripe');
+  printEta.textContent = 'Calculating...';
+
+  // Simulate print send
+  setTimeout(() => {
+    updateStatus('online', 'Printing');
+    printEta.textContent = '~12 min';
+
+    // Simulate print progress
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += Math.random() * 3 + 1;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(interval);
+        printProgress.classList.remove('active-stripe');
+        updateStatus('online', 'Complete');
+        printEta.textContent = 'Done';
+        btnSlice.disabled = false;
+        btnPrint.disabled = true;
+        sliced = false;
+      }
+      printProgress.style.width = progress + '%';
+    }, 500);
+  }, 2000);
+});
+
+/* ------------------------------------------------------------------ */
+/*  Status helper                                                      */
+/* ------------------------------------------------------------------ */
+function updateStatus(dotClass, text) {
+  printStatus.innerHTML =
+    `<span class="status-dot ${dotClass}"></span> ${text}`;
+}
+
 </script>
 {% endblock %}

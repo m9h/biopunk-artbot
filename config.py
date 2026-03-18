@@ -65,11 +65,29 @@ class Config:
 
     # Camera / Webcam
     WEBCAM_DEVICE = int(os.environ.get('WEBCAM_DEVICE', 0))
+    WEBCAM_MOTION_THRESHOLD = int(os.environ.get('WEBCAM_MOTION_THRESHOLD', 5000))
+    WEBCAM_GREETING = os.environ.get('WEBCAM_GREETING', 'WELCOME')
+    WEBCAM_FAREWELL = os.environ.get('WEBCAM_FAREWELL', 'GOODBYE')
+    WEBCAM_COOLDOWN = int(os.environ.get('WEBCAM_COOLDOWN', 30))
+    WEBCAM_CHECK_INTERVAL = float(os.environ.get('WEBCAM_CHECK_INTERVAL', 1.0))
+
+    # Voice input (Vosk)
+    VOSK_DEVICE = os.environ.get('VOSK_DEVICE')  # None = default audio device
+    VOSK_MODEL_PATH = os.environ.get('VOSK_MODEL_PATH', os.path.join(basedir, 'vosk-model'))
+    VOSK_SAMPLE_RATE = int(os.environ.get('VOSK_SAMPLE_RATE', 16000))
+
+    # Gesture input (Leap Motion)
+    LEAP_WS_URL = os.environ.get('LEAP_WS_URL', 'ws://localhost:6437/v6.json')
+    LEAP_COOLDOWN = float(os.environ.get('LEAP_COOLDOWN', 2.0))
+
+    # Webhook
+    WEBHOOK_SECRET = os.environ.get('WEBHOOK_SECRET')  # None = accept all
 
     # OpenClaw AI agent
     ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY')
     OPENCLAW_MODEL = os.environ.get('OPENCLAW_MODEL', 'claude-sonnet-4-6')
     OPENCLAW_ENABLED = os.environ.get('OPENCLAW_ENABLED', 'false').lower() == 'true'
+    OPENCLAW_INTERVAL = int(os.environ.get('OPENCLAW_INTERVAL', 300))
 
 
 class ProductionConfig(Config):

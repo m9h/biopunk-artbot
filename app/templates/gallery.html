@@ -13,9 +13,185 @@
 </div>
 
 <div class="row g-3" id="gallery-grid">
-  <!-- Gallery items loaded from API (Phase 8) -->
-  <div class="col-12 text-center py-5">
-    <p style="color: #555;">No artworks yet. <a href="{{ url_for('main.draw') }}">Create one!</a></p>
+  <!-- Populated by JS -->
+</div>
+
+<div class="text-center mt-4" id="load-more-container" style="display: none;">
+  <button class="btn btn-outline-bio" id="load-more">LOAD MORE</button>
+</div>
+
+<!-- Empty state -->
+<div class="col-12 text-center py-5" id="gallery-empty" style="display: none;">
+  <p style="color: #555;">No artworks yet. <a href="{{ url_for('main.draw') }}">Create one!</a></p>
+</div>
+
+<!-- Slideshow Modal -->
+<div class="modal fade" id="slideshowModal" tabindex="-1">
+  <div class="modal-dialog modal-fullscreen">
+    <div class="modal-content" style="background: #000;">
+      <div class="modal-body d-flex align-items-center justify-content-center p-0">
+        <img id="slideshow-image" class="img-fluid" style="max-height: 100vh;" alt="">
+        <div class="position-absolute bottom-0 start-0 end-0 p-3 text-center">
+          <h5 id="slideshow-title" class="mb-0" style="color: var(--bio-green);"></h5>
+        </div>
+      </div>
+      <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" style="filter: invert(1);"></button>
+    </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const grid = document.getElementById('gallery-grid');
+  const emptyState = document.getElementById('gallery-empty');
+  const loadMoreContainer = document.getElementById('load-more-container');
+  const loadMoreBtn = document.getElementById('load-more');
+  const filterBtns = document.querySelectorAll('[data-filter]');
+
+  let currentPage = 1;
+  let currentFilter = 'all';
+  let allItems = [];
+  let slideshowIndex = 0;
+  let slideshowTimer = null;
+
+  // SVG placeholder for items without images
+  const placeholderSvg = `
+    <svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect width="120" height="120" fill="#111"/>
+      <text x="60" y="55" text-anchor="middle" fill="#333" font-family="Courier New" font-size="11">NO</text>
+      <text x="60" y="72" text-anchor="middle" fill="#333" font-family="Courier New" font-size="11">IMAGE</text>
+    </svg>`;
+  const placeholderUri = 'data:image/svg+xml,' + encodeURIComponent(placeholderSvg);
+
+  function fetchGallery(page, filter) {
+    let url = '/api/gallery?page=' + page + '&per_page=12';
+    if (filter && filter !== 'all') {
+      url += '&type=' + filter;
+    }
+    return fetch(url).then(r => r.json());
+  }
+
+  function renderCard(item) {
+    const imgSrc = item.image_uri || placeholderUri;
+    const date = item.created_at ? new Date(item.created_at).toLocaleDateString() : '';
+    const typeBadge = item.type === 'bioprint' ? 'BIOPRINT' : 'AGAR ART';
+    const statusColor = item.status === 'Finalized' || item.status === 'done'
+      ? 'var(--bio-green)'
+      : 'var(--bio-dim)';
+
+    const col = document.createElement('div');
+    col.className = 'col-md-3 col-sm-6';
+    col.setAttribute('data-type', item.type);
+    col.innerHTML = `
+      <div class="card gallery-item" style="cursor: pointer;" data-index="${allItems.length}">
+        <div class="card-img-top" style="height: 200px; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+          <img src="${imgSrc}" style="max-width: 100%; max-height: 100%;" alt="${item.title}"
+               onerror="this.outerHTML='<span style=color:#333>NO IMAGE</span>'">
+        </div>
+        <div class="card-body py-2">
+          <h6 class="card-title small mb-1" style="color: var(--bio-green);">${item.title}</h6>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="badge" style="background: var(--bio-card); color: var(--bio-dim); border: 1px solid var(--bio-border);">${typeBadge}</span>
+            <span class="small" style="color: #555;">${date}</span>
+          </div>
+        </div>
+      </div>`;
+    return col;
+  }
+
+  function loadPage(page, filter, append) {
+    fetchGallery(page, filter).then(function(data) {
+      if (!append) {
+        grid.innerHTML = '';
+        allItems = [];
+      }
+
+      if (data.items.length === 0 && allItems.length === 0) {
+        emptyState.style.display = '';
+        loadMoreContainer.style.display = 'none';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+
+      data.items.forEach(function(item) {
+        allItems.push(item);
+        grid.appendChild(renderCard(item));
+      });
+
+      loadMoreContainer.style.display = data.has_next ? '' : 'none';
+      currentPage = data.page;
+
+      // Attach click handlers to new cards
+      grid.querySelectorAll('.gallery-item').forEach(function(card) {
+        card.addEventListener('click', function() {
+          const idx = parseInt(this.getAttribute('data-index'));
+          openSlideshow(idx);
+        });
+      });
+    }).catch(function(err) {
+      console.error('Gallery fetch error:', err);
+      emptyState.style.display = '';
+    });
+  }
+
+  // Filter buttons
+  filterBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      filterBtns.forEach(function(b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      currentFilter = this.getAttribute('data-filter');
+      currentPage = 1;
+      loadPage(1, currentFilter, false);
+    });
+  });
+
+  // Load more
+  loadMoreBtn.addEventListener('click', function() {
+    loadPage(currentPage + 1, currentFilter, true);
+  });
+
+  // Slideshow
+  function openSlideshow(index) {
+    slideshowIndex = index;
+    updateSlideshow();
+    var modal = new bootstrap.Modal(document.getElementById('slideshowModal'));
+    modal.show();
+    startSlideshowTimer();
+  }
+
+  function updateSlideshow() {
+    var item = allItems[slideshowIndex];
+    if (!item) return;
+    var img = document.getElementById('slideshow-image');
+    var title = document.getElementById('slideshow-title');
+    img.src = item.image_uri || placeholderUri;
+    title.textContent = item.title;
+  }
+
+  function startSlideshowTimer() {
+    stopSlideshowTimer();
+    slideshowTimer = setInterval(function() {
+      slideshowIndex = (slideshowIndex + 1) % allItems.length;
+      updateSlideshow();
+    }, 5000);
+  }
+
+  function stopSlideshowTimer() {
+    if (slideshowTimer) {
+      clearInterval(slideshowTimer);
+      slideshowTimer = null;
+    }
+  }
+
+  document.getElementById('slideshowModal').addEventListener('hidden.bs.modal', function() {
+    stopSlideshowTimer();
+  });
+
+  // Initial load
+  loadPage(1, 'all', false);
+})();
+</script>
 {% endblock %}

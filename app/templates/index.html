@@ -64,6 +64,19 @@
       <div class="card-body text-center">
         <canvas id="flipdot-canvas"></canvas>
         <div class="small mt-2" id="display-info" style="color: #555;">queue: 0</div>
+        <div class="input-group mt-2">
+          <input type="text" class="form-control form-control-sm" id="flipdot-msg" placeholder="Message..." maxlength="200">
+          <select class="form-select form-select-sm" id="flipdot-transition" style="max-width: 140px;">
+            <option value="righttoleft">righttoleft</option>
+            <option value="typewriter">typewriter</option>
+            <option value="matrix_effect">matrix_effect</option>
+            <option value="dissolve">dissolve</option>
+            <option value="pop">pop</option>
+            <option value="magichat">magichat</option>
+            <option value="bounce">bounce</option>
+          </select>
+          <button class="btn btn-bio btn-sm" id="flipdot-send">SEND</button>
+        </div>
       </div>
     </div>
   </div>
@@ -83,19 +96,74 @@
 
 <!-- Camera Feeds -->
 <div class="row g-3 mt-3">
-  <div class="col-md-6">
+  <div class="col-md-4">
     <div class="camera-panel" style="min-height: 200px;">
       <span class="camera-label">PRINTER CAM</span>
-      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
-        No feed
+      <img src="/api/camera/printer/stream" alt="Printer camera"
+           style="width:100%; height:auto; display:block;"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333; display: none;">
+        NO SIGNAL
       </div>
     </div>
   </div>
-  <div class="col-md-6">
+  <div class="col-md-4">
     <div class="camera-panel" style="min-height: 200px;">
       <span class="camera-label">MICROSCOPE</span>
-      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
-        No feed
+      <img src="/api/camera/microscope/stream" alt="Microscope camera"
+           style="width:100%; height:auto; display:block;"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333; display: none;">
+        NO SIGNAL
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="camera-panel" style="min-height: 200px;">
+      <span class="camera-label">LOCAL CAM</span>
+      <img src="/api/camera/local/stream" alt="Local camera"
+           style="width:100%; height:auto; display:block;"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333; display: none;">
+        NO SIGNAL
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row g-3 mt-3">
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">SEND TO FLIPDOT</div>
+      <div class="card-body">
+        <div class="input-group">
+          <input type="text" class="form-control form-control-sm" id="flipdot-msg-quick" placeholder="Message..." maxlength="200">
+          <button class="btn btn-bio btn-sm" id="flipdot-send-quick">SEND</button>
+        </div>
+        <div class="small mt-2" id="flipdot-quick-status" style="color: var(--bio-dim);"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">PRINTER COMMAND</div>
+      <div class="card-body">
+        <div class="input-group">
+          <input type="text" class="form-control form-control-sm" id="gcode-input" placeholder="G28 / M114 / ...">
+          <button class="btn btn-outline-bio btn-sm" id="gcode-send">SEND</button>
+        </div>
+        <pre class="small mt-2" id="gcode-response" style="color: var(--bio-dim); max-height: 100px; overflow-y: auto;"></pre>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">RECENT MESSAGES</div>
+      <div class="card-body">
+        <div id="recent-messages" style="max-height: 120px; overflow-y: auto;">
+          <p class="text-center small" style="color: #555;">--</p>
+        </div>
       </div>
     </div>
   </div>
@@ -138,7 +206,7 @@
   // Initial blank frame
   drawFrame(new Array(COLS).fill(0));
 
-  // Poll for updates when device is connected
+  // Live frame updates from flipdot hardware
   if (window.biopunkSocket) {
     window.biopunkSocket.on('flipdot:frame', function(data) {
       drawFrame(data.frame || []);
@@ -146,35 +214,199 @@
   }
 })();
 
-// Device status polling
+// SocketIO-driven device status updates
 (function() {
-  function updateDeviceCards(data) {
-    const devices = data.devices || {};
-    for (const [name, state] of Object.entries(devices)) {
-      const dot = document.getElementById('status-' + name);
-      const card = document.getElementById('card-' + name);
-      const info = document.getElementById('info-' + name);
-      if (dot) {
-        dot.className = 'status-dot ' + state;
+  if (!window.biopunkSocket) return;
+  var socket = window.biopunkSocket;
+
+  socket.on('device:status', function(data) {
+    // Update queue info
+    var queueInfo = data['_queue'] || {};
+    var displayInfo = document.getElementById('display-info');
+    if (displayInfo) {
+      displayInfo.textContent = 'queue: ' + (queueInfo.pending || 0);
+    }
+
+    for (var name in data) {
+      if (name === '_queue') continue;
+      var info = data[name];
+      if (!info || typeof info !== 'object') continue;
+
+      var dot = document.getElementById('status-' + name);
+      var card = document.getElementById('card-' + name);
+      var infoEl = document.getElementById('info-' + name);
+
+      if (dot) dot.className = 'status-dot ' + info.state;
+      if (card) card.className = 'card device-card ' + info.state;
+
+      if (infoEl) {
+        var text = info.state.charAt(0).toUpperCase() + info.state.slice(1);
+        if (info.temperatures) {
+          var nozzle = info.temperatures.nozzle;
+          var bed = info.temperatures.bed;
+          text += ' | Nozzle: ' + (nozzle != null ? nozzle.toFixed(1) : '--') + '\u00b0C';
+          text += ' | Bed: ' + (bed != null ? bed.toFixed(1) : '--') + '\u00b0C';
+        }
+        infoEl.textContent = text;
       }
-      if (card) {
-        card.className = 'card device-card ' + state;
+    }
+  });
+
+  // flipdot:played — update recent messages list
+  socket.on('flipdot:played', function(data) {
+    var container = document.getElementById('recent-messages');
+    if (!container) return;
+    // Clear placeholder
+    if (container.querySelector('p')) {
+      container.innerHTML = '';
+    }
+    var row = document.createElement('div');
+    row.className = 'small';
+    row.style.color = 'var(--bio-dim)';
+    row.innerHTML = '<span style="color:var(--bio-green);">\u25b6</span> ' +
+      (data.body || '').substring(0, 60) +
+      ' <span class="badge bg-success badge-source">played</span>';
+    container.insertBefore(row, container.firstChild);
+    // Keep max 10
+    while (container.children.length > 10) {
+      container.removeChild(container.lastChild);
+    }
+  });
+
+  // flipdot:queued — visual confirmation
+  socket.on('flipdot:queued', function(data) {
+    var displayInfo = document.getElementById('display-info');
+    if (displayInfo) {
+      displayInfo.textContent = 'queue: ' + (data.pending || 0);
+    }
+  });
+
+  // gcode:response — display in the response area
+  socket.on('gcode:response', function(data) {
+    var pre = document.getElementById('gcode-response');
+    if (!pre) return;
+    if (data.ok) {
+      pre.textContent = '> ' + data.script + '\nOK';
+    } else {
+      pre.textContent = '> ' + data.script + '\nERR: ' + (data.error || 'unknown');
+    }
+  });
+})();
+
+// Flipdot send buttons (main + quick action)
+(function() {
+  function sendFlipdotMessage(msgInput, transSelect, statusEl) {
+    var body = msgInput.value.trim();
+    if (!body) return;
+    var transition = transSelect ? transSelect.value : 'righttoleft';
+
+    fetch('/api/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({body: body, transition: transition, source: 'web'})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      msgInput.value = '';
+      if (statusEl) {
+        statusEl.textContent = 'Queued: ' + (data.body || '').substring(0, 40);
+        setTimeout(function() { statusEl.textContent = ''; }, 3000);
       }
-      if (info) {
-        info.textContent = state.charAt(0).toUpperCase() + state.slice(1);
-      }
+    })
+    .catch(function(err) {
+      if (statusEl) statusEl.textContent = 'Error: ' + err;
+    });
+  }
+
+  // Main flipdot form
+  var sendBtn = document.getElementById('flipdot-send');
+  var msgInput = document.getElementById('flipdot-msg');
+  var transSelect = document.getElementById('flipdot-transition');
+  if (sendBtn && msgInput) {
+    sendBtn.addEventListener('click', function() {
+      sendFlipdotMessage(msgInput, transSelect, null);
+    });
+    msgInput.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') sendFlipdotMessage(msgInput, transSelect, null);
+    });
+  }
+
+  // Quick action flipdot form
+  var sendQuick = document.getElementById('flipdot-send-quick');
+  var msgQuick = document.getElementById('flipdot-msg-quick');
+  var statusQuick = document.getElementById('flipdot-quick-status');
+  if (sendQuick && msgQuick) {
+    sendQuick.addEventListener('click', function() {
+      sendFlipdotMessage(msgQuick, null, statusQuick);
+    });
+    msgQuick.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') sendFlipdotMessage(msgQuick, null, statusQuick);
+    });
+  }
+})();
+
+// Gcode send button
+(function() {
+  var sendBtn = document.getElementById('gcode-send');
+  var input = document.getElementById('gcode-input');
+  var responseEl = document.getElementById('gcode-response');
+  if (!sendBtn || !input) return;
+
+  function sendGcode() {
+    var script = input.value.trim();
+    if (!script) return;
+
+    if (window.biopunkSocket) {
+      // Prefer SocketIO for real-time response
+      window.biopunkSocket.emit('gcode:send', {script: script});
+      input.value = '';
+    } else {
+      // Fallback to REST
+      fetch('/api/gcode', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({script: script})
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        input.value = '';
+        if (responseEl) {
+          responseEl.textContent = '> ' + script + '\n' + (data.ok ? 'OK' : 'ERR: ' + (data.error || 'unknown'));
+        }
+      })
+      .catch(function(err) {
+        if (responseEl) responseEl.textContent = '> ' + script + '\nERR: ' + err;
+      });
     }
   }
 
-  function pollStatus() {
-    fetch('/api/status')
-      .then(r => r.json())
-      .then(updateDeviceCards)
-      .catch(() => {});
-  }
+  sendBtn.addEventListener('click', sendGcode);
+  input.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') sendGcode();
+  });
+})();
 
-  pollStatus();
-  setInterval(pollStatus, 5000);
+// Load recent messages on page load
+(function() {
+  fetch('/api/messages?per_page=5')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var container = document.getElementById('recent-messages');
+      if (!container || !data.messages || data.messages.length === 0) return;
+      container.innerHTML = '';
+      data.messages.forEach(function(msg) {
+        var row = document.createElement('div');
+        row.className = 'small';
+        row.style.color = 'var(--bio-dim)';
+        var badge = msg.played
+          ? '<span class="badge bg-success badge-source">played</span>'
+          : '<span class="badge bg-secondary badge-source">queued</span>';
+        row.innerHTML = '<span style="color:var(--bio-green);">\u25b6</span> ' +
+          (msg.body || '').substring(0, 60) + ' ' + badge;
+        container.appendChild(row);
+      });
+    })
+    .catch(function() {});
 })();
 </script>
 {% endblock %}

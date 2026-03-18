@@ -38,4 +38,25 @@ def create_app(config_class=None):
     with app.app_context():
         from app import models  # noqa: F401
 
+    # Message queue for flipdot display (Phase 6)
+    from app.jobs import MessageQueue
+    app.message_queue = MessageQueue(app)
+    app.message_queue.start()
+
+    # Real-time SocketIO events + background device poller (Phase 6)
+    from app.realtime import init_realtime
+    init_realtime(app)
+
+    # Input modules — voice, gesture, webcam, webhook (Phase 7)
+    from app.inputs import init_inputs
+    init_inputs(app)
+
+    # OpenClaw AI agent — optional (Phase 7)
+    from app.openclaw import init_openclaw
+    init_openclaw(app)
+
+    # Timelapse worker (Phase 8)
+    from app.timelapse import TimelapseWorker
+    app.timelapse_worker = TimelapseWorker(app)
+
     return app

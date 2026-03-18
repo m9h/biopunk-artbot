@@ -2,57 +2,132 @@
 
 {% block title %}Draw — BIOPUNK LAB{% endblock %}
 
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
+<style>
+  /* Drawing-page-specific overrides */
+  #p5-canvas canvas { cursor: crosshair; display: block; }
+  #p5-canvas { min-height: 480px; display: flex; align-items: center; justify-content: center; }
+
+  .mode-btn.active {
+    background: var(--bio-green);
+    color: #000;
+    border-color: var(--bio-green);
+  }
+  .brush-indicator {
+    display: inline-block;
+    border-radius: 50%;
+    background: var(--bio-green);
+    vertical-align: middle;
+  }
+  .color-swatch { position: relative; }
+  .color-swatch .swatch-label {
+    display: none;
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    white-space: nowrap;
+    color: var(--bio-dim);
+  }
+  .color-swatch:hover .swatch-label { display: block; }
+
+  .shortcut-hint {
+    font-size: 0.65rem;
+    color: #444;
+    margin-top: 2px;
+  }
+
+  #plate-preview-container {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    border: 1px solid var(--bio-border);
+    margin: 0 auto;
+    position: relative;
+    overflow: hidden;
+    background: #0a0a0a;
+  }
+  #plate-preview-container canvas { display: block; }
+
+  .pixel-counter { color: var(--bio-dim); font-size: 0.75rem; }
+
+  #submit-feedback.success { color: var(--bio-green); }
+  #submit-feedback.error { color: var(--bio-red); }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="row g-3">
-  <!-- Color Picker Sidebar -->
+  <!-- Left Sidebar: Palette + Tools -->
   <div class="col-md-2">
     <div class="card">
       <div class="card-header">PALETTE</div>
       <div class="card-body">
-        <div id="color-picker" class="d-flex flex-wrap gap-2 justify-content-center">
-          <!-- Colors loaded from API -->
-          <p class="small text-center" style="color: #555;">Loading colors...</p>
+        <div id="color-picker" class="d-flex flex-wrap gap-2 justify-content-center mb-2">
+          <p class="small text-center" style="color: #555;" id="color-loading">Loading colors...</p>
         </div>
+
         <hr style="border-color: var(--bio-border);">
+
+        <!-- Mode -->
+        <label class="small mb-1" style="color: var(--bio-dim);">Mode</label>
+        <div class="d-grid gap-2 mb-2">
+          <button class="btn btn-outline-bio btn-sm mode-btn active" id="btn-draw">Draw</button>
+          <button class="btn btn-outline-bio btn-sm mode-btn" id="btn-erase">Erase</button>
+        </div>
+        <div class="shortcut-hint text-center">D = draw &middot; E = erase</div>
+
+        <hr style="border-color: var(--bio-border);">
+
+        <!-- Brush size -->
+        <label class="small mb-1" style="color: var(--bio-dim);">Brush</label>
+        <select class="form-select form-select-sm" id="brush-size">
+          <option value="1" selected>1 px</option>
+          <option value="3">3 px</option>
+          <option value="5">5 px</option>
+        </select>
+
+        <hr style="border-color: var(--bio-border);">
+
+        <!-- Fill / Clear -->
         <div class="d-grid gap-2">
-          <button class="btn btn-outline-bio btn-sm active" id="btn-draw">Draw</button>
-          <button class="btn btn-outline-bio btn-sm" id="btn-erase">Erase</button>
           <button class="btn btn-outline-bio btn-sm" id="btn-fill">Fill All</button>
           <button class="btn btn-outline-bio btn-sm" id="btn-clear">Clear</button>
         </div>
-        <hr style="border-color: var(--bio-border);">
-        <label class="small mb-1" style="color: var(--bio-dim);">Brush</label>
-        <select class="form-select form-select-sm" id="brush-size">
-          <option value="1">1px</option>
-          <option value="3">3px</option>
-          <option value="5">5px</option>
-        </select>
+        <div class="shortcut-hint text-center mt-1">Ctrl+Z undo &middot; Ctrl+Shift+Z redo</div>
       </div>
     </div>
   </div>
 
-  <!-- Canvas -->
+  <!-- Center: p5.js Canvas -->
   <div class="col-md-7">
     <div class="canvas-container" id="canvas-container">
       <div id="p5-canvas">
-        <!-- p5.js sketch renders here (Phase 3) -->
-        <canvas id="draw-canvas" width="520" height="520" style="cursor: crosshair;"></canvas>
+        <!-- p5 sketch mounts here -->
       </div>
+    </div>
+    <div class="d-flex justify-content-between mt-1 px-1">
+      <span class="pixel-counter" id="pixel-count">0 pixels</span>
+      <span class="pixel-counter" id="zoom-level">1.0x</span>
     </div>
   </div>
 
-  <!-- Submission Sidebar -->
+  <!-- Right Sidebar: Submit + Preview -->
   <div class="col-md-3">
     <div class="card">
       <div class="card-header">SUBMIT</div>
       <div class="card-body">
         <div class="mb-3">
           <label for="art-title" class="form-label small">Title</label>
-          <input type="text" class="form-control form-control-sm" id="art-title" maxlength="50" placeholder="My Bioart">
+          <input type="text" class="form-control form-control-sm" id="art-title"
+                 maxlength="50" placeholder="My Bioart">
         </div>
         <div class="mb-3">
           <label for="art-email" class="form-label small">Email</label>
-          <input type="email" class="form-control form-control-sm" id="art-email" placeholder="artist@example.com">
+          <input type="email" class="form-control form-control-sm" id="art-email"
+                 placeholder="artist@example.com">
         </div>
         <div class="mb-3">
           <label class="form-label small">Location</label>
@@ -69,7 +144,7 @@
           </select>
         </div>
         <div class="d-grid">
-          <button class="btn btn-bio" id="btn-submit" disabled>SUBMIT ART</button>
+          <button class="btn btn-bio" id="btn-submit">SUBMIT ART</button>
         </div>
         <div id="submit-feedback" class="mt-2 small"></div>
       </div>
@@ -79,7 +154,7 @@
     <div class="card mt-3">
       <div class="card-header">PLATE PREVIEW</div>
       <div class="card-body text-center">
-        <div style="width: 200px; height: 200px; border-radius: 50%; border: 1px solid var(--bio-border); margin: 0 auto; position: relative; overflow: hidden;">
+        <div id="plate-preview-container">
           <canvas id="plate-preview" width="200" height="200"></canvas>
         </div>
         <p class="small mt-2" style="color: #555;">90mm petri dish</p>
@@ -90,63 +165,275 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-// Placeholder drawing canvas (Phase 3 replaces with p5.js)
-(function() {
-  const canvas = document.getElementById('draw-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const GRID = 26;
-  const CELL = Math.floor(canvas.width / GRID);
+<script type="module">
+  import { PixelCanvas } from "{{ url_for('static', filename='js/canvas/model.js') }}";
+  import { createDrawingSketch } from "{{ url_for('static', filename='js/canvas/sketch.js') }}";
+  import { DrawingController } from "{{ url_for('static', filename='js/canvas/presentation.js') }}";
 
-  // Draw grid
-  ctx.fillStyle = '#0a0a0a';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#1a1a1a';
-  for (let x = 0; x <= GRID; x++) {
-    ctx.beginPath();
-    ctx.moveTo(x * CELL, 0);
-    ctx.lineTo(x * CELL, GRID * CELL);
-    ctx.stroke();
+  // ---------------------------------------------------------------
+  // 1. Create model
+  // ---------------------------------------------------------------
+  let model = new PixelCanvas(26);
+
+  // ---------------------------------------------------------------
+  // 2. Create p5 sketch
+  // ---------------------------------------------------------------
+  let sketchApi = createDrawingSketch('p5-canvas', model, {
+    onPixelChanged(x, y, colorId) {
+      updatePixelCount();
+      updatePlatePreview();
+    },
+    cellSize: 18,
+  });
+
+  // ---------------------------------------------------------------
+  // 3. Create controller
+  // ---------------------------------------------------------------
+  const controller = new DrawingController(model, sketchApi);
+
+  // ---------------------------------------------------------------
+  // 4. Load colors => populate picker
+  // ---------------------------------------------------------------
+  async function initColors() {
+    const colors = await controller.loadColors();
+    const picker = document.getElementById('color-picker');
+    const loading = document.getElementById('color-loading');
+    if (loading) loading.remove();
+
+    colors.forEach((c, idx) => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.background = `rgba(${c.rgba[0]},${c.rgba[1]},${c.rgba[2]},${c.rgba[3] / 255})`;
+      swatch.dataset.colorId = c.id;
+      swatch.title = c.name;
+
+      const label = document.createElement('span');
+      label.className = 'swatch-label';
+      label.textContent = c.name;
+      swatch.appendChild(label);
+
+      swatch.addEventListener('click', () => {
+        // Deselect all
+        picker.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+        swatch.classList.add('selected');
+        controller.selectColor(c.id, c.rgba);
+      });
+
+      picker.appendChild(swatch);
+
+      // Select first color by default
+      if (idx === 0) {
+        swatch.classList.add('selected');
+        controller.selectColor(c.id, c.rgba);
+      }
+    });
   }
-  for (let y = 0; y <= GRID; y++) {
-    ctx.beginPath();
-    ctx.moveTo(0, y * CELL);
-    ctx.lineTo(GRID * CELL, y * CELL);
-    ctx.stroke();
+
+  // ---------------------------------------------------------------
+  // 5. Load locations => populate dropdown
+  // ---------------------------------------------------------------
+  async function initLocations() {
+    const locations = await controller.loadLocations();
+    const sel = document.getElementById('location-select');
+    sel.innerHTML = '';
+    locations.forEach(loc => {
+      const opt = document.createElement('option');
+      opt.value = loc.name;
+      opt.textContent = loc.name;
+      sel.appendChild(opt);
+    });
   }
 
-  // Simple draw interaction
-  let drawing = false;
-  let currentColor = '#00ff41';
+  // ---------------------------------------------------------------
+  // 6. Wire mode buttons
+  // ---------------------------------------------------------------
+  const btnDraw = document.getElementById('btn-draw');
+  const btnErase = document.getElementById('btn-erase');
 
-  canvas.addEventListener('mousedown', () => { drawing = true; });
-  canvas.addEventListener('mouseup', () => { drawing = false; });
-  canvas.addEventListener('mouseleave', () => { drawing = false; });
+  function setDrawActive() {
+    btnDraw.classList.add('active');
+    btnErase.classList.remove('active');
+    controller.setDrawMode();
+  }
+  function setEraseActive() {
+    btnErase.classList.add('active');
+    btnDraw.classList.remove('active');
+    controller.setEraseMode();
+  }
 
-  canvas.addEventListener('mousemove', function(e) {
-    if (!drawing) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / CELL);
-    const y = Math.floor((e.clientY - rect.top) / CELL);
-    if (x >= 0 && x < GRID && y >= 0 && y < GRID) {
-      ctx.fillStyle = currentColor;
-      ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 1, CELL - 1);
+  btnDraw.addEventListener('click', setDrawActive);
+  btnErase.addEventListener('click', setEraseActive);
+
+  // ---------------------------------------------------------------
+  // 7. Wire fill / clear
+  // ---------------------------------------------------------------
+  document.getElementById('btn-fill').addEventListener('click', () => {
+    if (controller.selectedColor.id === null) return;
+    if (!model.isEmpty() && !confirm('Fill all cells? This will overwrite existing art.')) return;
+    controller.fillAll();
+    updatePixelCount();
+    updatePlatePreview();
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (model.isEmpty()) return;
+    if (!confirm('Clear the entire canvas?')) return;
+    controller.clearAll();
+    updatePixelCount();
+    updatePlatePreview();
+  });
+
+  // ---------------------------------------------------------------
+  // 8. Wire brush size
+  // ---------------------------------------------------------------
+  document.getElementById('brush-size').addEventListener('change', (e) => {
+    controller.setBrushSize(parseInt(e.target.value, 10));
+  });
+
+  // ---------------------------------------------------------------
+  // 9. Wire grid size
+  // ---------------------------------------------------------------
+  document.getElementById('grid-size').addEventListener('change', (e) => {
+    const newSize = parseInt(e.target.value, 10);
+    model.resize(newSize);
+    sketchApi.resizeGrid(model);
+    sketchApi.redraw();
+    updatePixelCount();
+    updatePlatePreview();
+  });
+
+  // ---------------------------------------------------------------
+  // 10. Keyboard shortcuts
+  // ---------------------------------------------------------------
+  document.addEventListener('keydown', (e) => {
+    // Don't intercept when typing in form fields
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+    if (e.key === 'd' || e.key === 'D') {
+      setDrawActive();
+    } else if (e.key === 'e' || e.key === 'E') {
+      setEraseActive();
+    } else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      e.preventDefault();
+      controller.redo();
+      updatePixelCount();
+      updatePlatePreview();
+    } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      controller.undo();
+      updatePixelCount();
+      updatePlatePreview();
     }
   });
 
-  canvas.addEventListener('click', function(e) {
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / CELL);
-    const y = Math.floor((e.clientY - rect.top) / CELL);
-    if (x >= 0 && x < GRID && y >= 0 && y < GRID) {
-      ctx.fillStyle = currentColor;
-      ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 1, CELL - 1);
+  // ---------------------------------------------------------------
+  // 11. Submission form
+  // ---------------------------------------------------------------
+  const btnSubmit = document.getElementById('btn-submit');
+  const feedback = document.getElementById('submit-feedback');
+
+  btnSubmit.addEventListener('click', async () => {
+    const title = document.getElementById('art-title').value.trim();
+    const email = document.getElementById('art-email').value.trim();
+    const location = document.getElementById('location-select').value;
+
+    const validation = controller.validateForm(title, email);
+    if (!validation.valid) {
+      feedback.className = 'mt-2 small error';
+      feedback.textContent = validation.errors.join(' ');
+      return;
     }
+
+    btnSubmit.disabled = true;
+    feedback.className = 'mt-2 small';
+    feedback.textContent = 'Submitting...';
+
+    const result = await controller.submit(title, email, location);
+    if (result.success) {
+      feedback.className = 'mt-2 small success';
+      feedback.textContent = 'Art submitted successfully!';
+      model.reset();
+      sketchApi.redraw();
+      document.getElementById('art-title').value = '';
+      document.getElementById('art-email').value = '';
+      updatePixelCount();
+      updatePlatePreview();
+    } else {
+      feedback.className = 'mt-2 small error';
+      feedback.textContent = result.message;
+    }
+    btnSubmit.disabled = false;
   });
 
-  // Expose for color picker
-  window.setDrawColor = function(color) { currentColor = color; };
-})();
+  // ---------------------------------------------------------------
+  // 12. Pixel counter
+  // ---------------------------------------------------------------
+  function updatePixelCount() {
+    const el = document.getElementById('pixel-count');
+    const count = model.pixelCount;
+    el.textContent = `${count} pixel${count !== 1 ? 's' : ''}`;
+  }
+
+  // ---------------------------------------------------------------
+  // 13. Plate preview (circular projection)
+  // ---------------------------------------------------------------
+  const previewCanvas = document.getElementById('plate-preview');
+  const previewCtx = previewCanvas.getContext('2d');
+
+  function updatePlatePreview() {
+    const w = previewCanvas.width;
+    const h = previewCanvas.height;
+    const gridSize = model.size;
+    const cellW = w / gridSize;
+    const cellH = h / gridSize;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = w / 2 - 1;
+
+    previewCtx.clearRect(0, 0, w, h);
+
+    // Background
+    previewCtx.fillStyle = '#0a0a0a';
+    previewCtx.beginPath();
+    previewCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    previewCtx.fill();
+
+    // Clip to circle
+    previewCtx.save();
+    previewCtx.beginPath();
+    previewCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    previewCtx.clip();
+
+    const cmap = controller.colorMap;
+    for (let gy = 0; gy < gridSize; gy++) {
+      for (let gx = 0; gx < gridSize; gx++) {
+        const colorId = model.get(gx, gy);
+        if (colorId !== null && cmap[colorId]) {
+          const rgba = cmap[colorId].rgba;
+          previewCtx.fillStyle = `rgba(${rgba[0]},${rgba[1]},${rgba[2]},${rgba[3] / 255})`;
+          previewCtx.fillRect(gx * cellW, gy * cellH, cellW + 0.5, cellH + 0.5);
+        }
+      }
+    }
+
+    previewCtx.restore();
+
+    // Plate circle outline
+    previewCtx.strokeStyle = 'rgba(0,80,30,0.6)';
+    previewCtx.lineWidth = 1.5;
+    previewCtx.beginPath();
+    previewCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    previewCtx.stroke();
+  }
+
+  // ---------------------------------------------------------------
+  // Boot
+  // ---------------------------------------------------------------
+  await initColors();
+  await initLocations();
+  updatePixelCount();
+  updatePlatePreview();
+  sketchApi.redraw();
+
 </script>
 {% endblock %}
