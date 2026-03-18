@@ -1,0 +1,51 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_APP=biopunk.py
+      - DATABASE_URL=postgresql://biopunk:biopunk@postgres:5432/biopunk
+      - REDIS_URL=redis://redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - MINIO_BUCKET=biopunk
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    volumes:
+      - ./app:/app/app
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: biopunk
+      POSTGRES_PASSWORD: biopunk
+      POSTGRES_DB: biopunk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - miniodata:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Device Status Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-opentrons">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-opentrons"></span>OT-2 Liquid Handler</h6>
+        <p class="card-text small mb-0" id="info-opentrons">Disconnected</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-printer">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-printer"></span>Creality Bioprinter</h6>
+        <p class="card-text small mb-0" id="info-printer">Disconnected</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-flipdot">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-flipdot"></span>Flipdot Display</h6>
+        <p class="card-text small mb-0" id="info-flipdot">Disconnected</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-pioreactor">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-pioreactor"></span>Pioreactor</h6>
+        <p class="card-text small mb-0" id="info-pioreactor">Disconnected</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-openflexure">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-openflexure"></span>OpenFlexure Microscope</h6>
+        <p class="card-text small mb-0" id="info-openflexure">Disconnected</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card device-card offline" id="card-camera">
+      <div class="card-body">
+        <h6 class="card-title"><span class="status-dot offline" id="status-camera"></span>Camera</h6>
+        <p class="card-text small mb-0" id="info-camera">Disconnected</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Flipdot Display Preview -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">FLIPDOT DISPLAY</div>
+      <div class="card-body text-center">
+        <canvas id="flipdot-canvas"></canvas>
+        <div class="small mt-2" id="display-info" style="color: #555;">queue: 0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Job Queue -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">JOB QUEUE</div>
+      <div class="card-body">
+        <div id="job-queue-list">
+          <p class="text-center small" style="color: #555;">No active jobs</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Camera Feeds -->
+<div class="row g-3 mt-3">
+  <div class="col-md-6">
+    <div class="camera-panel" style="min-height: 200px;">
+      <span class="camera-label">PRINTER CAM</span>
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
+        No feed
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="camera-panel" style="min-height: 200px;">
+      <span class="camera-label">MICROSCOPE</span>
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
+        No feed
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Flipdot canvas renderer (ported from biopunk-display base.html)
+(function() {
+  const canvas = document.getElementById('flipdot-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const ROWS = 7, COLS = 30;
+  const DOT_SIZE = 14, GAP = 3;
+  const ON_COLOR = '#00ff41';
+  const OFF_COLOR = '#1a1a1a';
+  const BG_COLOR = '#0a0a0a';
+
+  canvas.width = COLS * (DOT_SIZE + GAP) + GAP;
+  canvas.height = ROWS * (DOT_SIZE + GAP) + GAP;
+
+  function drawFrame(frame) {
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let c = 0; c < COLS; c++) {
+      const byte = frame[c] || 0;
+      for (let r = 0; r < ROWS; r++) {
+        const on = byte & (1 << (6 - r));
+        const x = GAP + c * (DOT_SIZE + GAP);
+        const y = GAP + r * (DOT_SIZE + GAP);
+        ctx.fillStyle = on ? ON_COLOR : OFF_COLOR;
+        ctx.beginPath();
+        ctx.roundRect(x, y, DOT_SIZE, DOT_SIZE, 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Initial blank frame
+  drawFrame(new Array(COLS).fill(0));
+
+  // Poll for updates when device is connected
+  if (window.biopunkSocket) {
+    window.biopunkSocket.on('flipdot:frame', function(data) {
+      drawFrame(data.frame || []);
+    });
+  }
+})();
+
+// Device status polling
+(function() {
+  function updateDeviceCards(data) {
+    const devices = data.devices || {};
+    for (const [name, state] of Object.entries(devices)) {
+      const dot = document.getElementById('status-' + name);
+      const card = document.getElementById('card-' + name);
+      const info = document.getElementById('info-' + name);
+      if (dot) {
+        dot.className = 'status-dot ' + state;
+      }
+      if (card) {
+        card.className = 'card device-card ' + state;
+      }
+      if (info) {
+        info.textContent = state.charAt(0).toUpperCase() + state.slice(1);
+      }
+    }
+  }
+
+  function pollStatus() {
+    fetch('/api/status')
+      .then(r => r.json())
+      .then(updateDeviceCards)
+      .catch(() => {});
+  }
+
+  pollStatus();
+  setInterval(pollStatus, 5000);
+})();
+</script>
+{% endblock %}

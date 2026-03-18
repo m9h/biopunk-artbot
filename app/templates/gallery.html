@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Gallery — BIOPUNK LAB{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h5 class="mb-0">GALLERY</h5>
+  <div class="btn-group btn-group-sm">
+    <button class="btn btn-outline-bio active" data-filter="all">All</button>
+    <button class="btn btn-outline-bio" data-filter="agar_art">Agar Art</button>
+    <button class="btn btn-outline-bio" data-filter="bioprint">Bioprints</button>
+  </div>
+</div>
+
+<div class="row g-3" id="gallery-grid">
+  <!-- Gallery items loaded from API (Phase 8) -->
+  <div class="col-12 text-center py-5">
+    <p style="color: #555;">No artworks yet. <a href="{{ url_for('main.draw') }}">Create one!</a></p>
+  </div>
+</div>
+{% endblock %}

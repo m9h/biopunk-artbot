@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}3D Bioprint — BIOPUNK LAB{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- STL Upload -->
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">UPLOAD STL</div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label for="stl-file" class="form-label small">STL File</label>
+          <input type="file" class="form-control form-control-sm" id="stl-file" accept=".stl">
+        </div>
+        <div class="mb-3">
+          <label for="print-title" class="form-label small">Title</label>
+          <input type="text" class="form-control form-control-sm" id="print-title" placeholder="My Bioprint">
+        </div>
+        <div class="mb-3">
+          <label for="material-select" class="form-label small">Material</label>
+          <select class="form-select form-select-sm" id="material-select">
+            <option value="alginate">Alginate hydrogel</option>
+            <option value="gelatin">GelMA</option>
+            <option value="collagen">Collagen</option>
+            <option value="bioink">Custom bioink</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="profile-select" class="form-label small">Slicer Profile</label>
+          <select class="form-select form-select-sm" id="profile-select">
+            <option value="replistruder-default">Replistruder 4 Default</option>
+            <option value="replistruder-fine">Replistruder 4 Fine</option>
+          </select>
+        </div>
+        <div class="d-grid gap-2">
+          <button class="btn btn-outline-bio" id="btn-slice" disabled>SLICE</button>
+          <button class="btn btn-bio" id="btn-print" disabled>START PRINT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print Status -->
+    <div class="card mt-3">
+      <div class="card-header">PRINT STATUS</div>
+      <div class="card-body">
+        <div class="mb-2">
+          <span class="small" style="color: var(--bio-dim);">Status:</span>
+          <span class="small" id="print-status">Idle</span>
+        </div>
+        <div class="progress mb-2" style="height: 6px;">
+          <div class="progress-bar" id="print-progress" style="width: 0%;"></div>
+        </div>
+        <div class="row small" style="color: var(--bio-dim);">
+          <div class="col-6">Nozzle: <span id="temp-nozzle">--</span>&deg;C</div>
+          <div class="col-6">Bed: <span id="temp-bed">--</span>&deg;C</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STL Viewer -->
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">STL PREVIEW</div>
+      <div class="card-body p-0">
+        <div class="stl-viewer" id="stl-viewer">
+          <div class="d-flex align-items-center justify-content-center h-100" style="color: #333;">
+            Upload an STL file to preview
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Printer Camera -->
+    <div class="camera-panel mt-3" style="min-height: 200px;">
+      <span class="camera-label">PRINTER CAM</span>
+      <div class="d-flex align-items-center justify-content-center" style="height: 200px; color: #333;">
+        No feed
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Three.js loaded in Phase 5 -->
+<script>
+// STL viewer placeholder — Phase 5 adds Three.js + STLLoader
+(function() {
+  const fileInput = document.getElementById('stl-file');
+  const sliceBtn = document.getElementById('btn-slice');
+  const printBtn = document.getElementById('btn-print');
+
+  if (fileInput) {
+    fileInput.addEventListener('change', function() {
+      if (this.files.length > 0) {
+        sliceBtn.disabled = false;
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

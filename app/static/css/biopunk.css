@@ -1,0 +1,253 @@
+/* Biopunk Lab Design System
+   Ported from biopunk-display base.html, extended for artbot.
+   Green-on-black CRT aesthetic, Courier New monospace. */
+
+:root {
+  --bio-green: #00ff41;
+  --bio-dim: #00cc33;
+  --bio-bg: #0a0a0a;
+  --bio-card: #111;
+  --bio-border: #222;
+  --bio-glow: rgba(0, 255, 65, 0.25);
+  --bio-red: #ff4141;
+  --bio-amber: #ffaa00;
+}
+
+/* --- Base --- */
+
+body {
+  font-family: 'Courier New', monospace;
+  background: var(--bio-bg);
+  color: var(--bio-green);
+}
+
+a { color: var(--bio-dim); }
+a:hover { color: var(--bio-green); }
+
+/* --- Navbar --- */
+
+.navbar {
+  border-bottom: 1px solid var(--bio-green);
+}
+
+.navbar-brand {
+  color: var(--bio-green) !important;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.nav-link {
+  color: var(--bio-dim) !important;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--bio-green) !important;
+}
+
+/* --- Cards --- */
+
+.card {
+  background: var(--bio-card);
+  border-color: var(--bio-border);
+}
+
+.card-header {
+  border-bottom-color: var(--bio-border);
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+/* --- Forms --- */
+
+.form-control, .form-select {
+  background: var(--bio-bg);
+  border-color: var(--bio-green);
+  color: var(--bio-green);
+  font-family: inherit;
+}
+
+.form-control:focus, .form-select:focus {
+  background: var(--bio-bg);
+  border-color: var(--bio-dim);
+  color: var(--bio-green);
+  box-shadow: 0 0 0 0.2rem var(--bio-glow);
+}
+
+.form-control::placeholder {
+  color: #444;
+}
+
+/* --- Buttons --- */
+
+.btn-bio {
+  background: var(--bio-green);
+  color: #000;
+  font-weight: bold;
+  border: none;
+}
+
+.btn-bio:hover {
+  background: var(--bio-dim);
+  color: #000;
+}
+
+.btn-outline-bio {
+  color: var(--bio-green);
+  border-color: var(--bio-green);
+  background: transparent;
+}
+
+.btn-outline-bio:hover {
+  background: var(--bio-green);
+  color: #000;
+}
+
+/* --- Tables --- */
+
+.table {
+  color: var(--bio-green);
+  --bs-table-bg: transparent;
+}
+
+/* --- Status indicators --- */
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.status-dot.online { background: var(--bio-green); box-shadow: 0 0 6px var(--bio-green); }
+.status-dot.offline { background: #555; }
+.status-dot.busy { background: var(--bio-amber); box-shadow: 0 0 6px var(--bio-amber); }
+.status-dot.error { background: var(--bio-red); box-shadow: 0 0 6px var(--bio-red); }
+
+/* --- Device cards --- */
+
+.device-card {
+  border-left: 3px solid var(--bio-border);
+  transition: border-color 0.3s;
+}
+
+.device-card.online { border-left-color: var(--bio-green); }
+.device-card.offline { border-left-color: #555; }
+.device-card.busy { border-left-color: var(--bio-amber); }
+.device-card.error { border-left-color: var(--bio-red); }
+
+/* --- Canvas / Drawing --- */
+
+.canvas-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bio-card);
+  border: 1px solid var(--bio-border);
+  border-radius: 4px;
+  padding: 1rem;
+}
+
+.color-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.color-swatch.selected {
+  border-color: var(--bio-green);
+  box-shadow: 0 0 8px var(--bio-glow);
+}
+
+/* --- Camera feed --- */
+
+.camera-panel {
+  background: #000;
+  border: 1px solid var(--bio-border);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.camera-panel img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.camera-panel .camera-label {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  font-size: 0.7rem;
+  color: var(--bio-green);
+  opacity: 0.7;
+}
+
+/* --- Flipdot canvas renderer --- */
+
+#flipdot-canvas {
+  image-rendering: pixelated;
+  border: 1px solid var(--bio-border);
+  border-radius: 4px;
+}
+
+/* --- Progress bar --- */
+
+.progress {
+  background: var(--bio-card);
+  border: 1px solid var(--bio-border);
+}
+
+.progress-bar {
+  background: var(--bio-green);
+}
+
+/* --- Footer --- */
+
+footer {
+  color: #555;
+}
+
+/* --- Badge --- */
+
+.badge-source {
+  font-size: 0.75rem;
+}
+
+/* --- Scanline overlay (optional CRT effect) --- */
+
+.scanlines::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.1) 0px,
+    rgba(0, 0, 0, 0.1) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+  pointer-events: none;
+}
+
+/* --- Three.js STL viewer --- */
+
+.stl-viewer {
+  background: #000;
+  border: 1px solid var(--bio-border);
+  border-radius: 4px;
+  width: 100%;
+  aspect-ratio: 4/3;
+}

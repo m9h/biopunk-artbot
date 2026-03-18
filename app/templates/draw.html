@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Draw — BIOPUNK LAB{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- Color Picker Sidebar -->
+  <div class="col-md-2">
+    <div class="card">
+      <div class="card-header">PALETTE</div>
+      <div class="card-body">
+        <div id="color-picker" class="d-flex flex-wrap gap-2 justify-content-center">
+          <!-- Colors loaded from API -->
+          <p class="small text-center" style="color: #555;">Loading colors...</p>
+        </div>
+        <hr style="border-color: var(--bio-border);">
+        <div class="d-grid gap-2">
+          <button class="btn btn-outline-bio btn-sm active" id="btn-draw">Draw</button>
+          <button class="btn btn-outline-bio btn-sm" id="btn-erase">Erase</button>
+          <button class="btn btn-outline-bio btn-sm" id="btn-fill">Fill All</button>
+          <button class="btn btn-outline-bio btn-sm" id="btn-clear">Clear</button>
+        </div>
+        <hr style="border-color: var(--bio-border);">
+        <label class="small mb-1" style="color: var(--bio-dim);">Brush</label>
+        <select class="form-select form-select-sm" id="brush-size">
+          <option value="1">1px</option>
+          <option value="3">3px</option>
+          <option value="5">5px</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div class="col-md-7">
+    <div class="canvas-container" id="canvas-container">
+      <div id="p5-canvas">
+        <!-- p5.js sketch renders here (Phase 3) -->
+        <canvas id="draw-canvas" width="520" height="520" style="cursor: crosshair;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submission Sidebar -->
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-header">SUBMIT</div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label for="art-title" class="form-label small">Title</label>
+          <input type="text" class="form-control form-control-sm" id="art-title" maxlength="50" placeholder="My Bioart">
+        </div>
+        <div class="mb-3">
+          <label for="art-email" class="form-label small">Email</label>
+          <input type="email" class="form-control form-control-sm" id="art-email" placeholder="artist@example.com">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small">Location</label>
+          <select class="form-select form-select-sm" id="location-select">
+            <option value="">Loading...</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small">Grid Size</label>
+          <select class="form-select form-select-sm" id="grid-size">
+            <option value="16">16 x 16</option>
+            <option value="26" selected>26 x 26</option>
+            <option value="36">36 x 36</option>
+          </select>
+        </div>
+        <div class="d-grid">
+          <button class="btn btn-bio" id="btn-submit" disabled>SUBMIT ART</button>
+        </div>
+        <div id="submit-feedback" class="mt-2 small"></div>
+      </div>
+    </div>
+
+    <!-- Plate Preview -->
+    <div class="card mt-3">
+      <div class="card-header">PLATE PREVIEW</div>
+      <div class="card-body text-center">
+        <div style="width: 200px; height: 200px; border-radius: 50%; border: 1px solid var(--bio-border); margin: 0 auto; position: relative; overflow: hidden;">
+          <canvas id="plate-preview" width="200" height="200"></canvas>
+        </div>
+        <p class="small mt-2" style="color: #555;">90mm petri dish</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Placeholder drawing canvas (Phase 3 replaces with p5.js)
+(function() {
+  const canvas = document.getElementById('draw-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const GRID = 26;
+  const CELL = Math.floor(canvas.width / GRID);
+
+  // Draw grid
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#1a1a1a';
+  for (let x = 0; x <= GRID; x++) {
+    ctx.beginPath();
+    ctx.moveTo(x * CELL, 0);
+    ctx.lineTo(x * CELL, GRID * CELL);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= GRID; y++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y * CELL);
+    ctx.lineTo(GRID * CELL, y * CELL);
+    ctx.stroke();
+  }
+
+  // Simple draw interaction
+  let drawing = false;
+  let currentColor = '#00ff41';
+
+  canvas.addEventListener('mousedown', () => { drawing = true; });
+  canvas.addEventListener('mouseup', () => { drawing = false; });
+  canvas.addEventListener('mouseleave', () => { drawing = false; });
+
+  canvas.addEventListener('mousemove', function(e) {
+    if (!drawing) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / CELL);
+    const y = Math.floor((e.clientY - rect.top) / CELL);
+    if (x >= 0 && x < GRID && y >= 0 && y < GRID) {
+      ctx.fillStyle = currentColor;
+      ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 1, CELL - 1);
+    }
+  });
+
+  canvas.addEventListener('click', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / CELL);
+    const y = Math.floor((e.clientY - rect.top) / CELL);
+    if (x >= 0 && x < GRID && y >= 0 && y < GRID) {
+      ctx.fillStyle = currentColor;
+      ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 1, CELL - 1);
+    }
+  });
+
+  // Expose for color picker
+  window.setDrawColor = function(color) { currentColor = color; };
+})();
+</script>
+{% endblock %}
